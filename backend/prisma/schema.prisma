@@ -1,0 +1,120 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Anggota {
+  idAnggota     Int          @id @default(autoincrement()) @map("id_anggota")
+  nomorAnggota  String       @unique @db.VarChar(20) @map("nomor_anggota")
+  nama          String       @db.VarChar(100)
+  jenis         String       @db.VarChar(20)
+  peminjaman    Peminjaman[]
+  laporan       LaporanStatus[]
+  @@map("anggota")
+}
+
+model Petugas {
+  idPetugas     Int             @id @default(autoincrement()) @map("id_petugas")
+  username      String          @unique @db.VarChar(50)
+  kataSandiHash String          @db.VarChar(255) @map("kata_sandi_hash")
+  nama          String          @db.VarChar(100)
+  peran         String          @db.VarChar(10)
+  aktif         Boolean         @default(true)
+  pengembalian  Pengembalian[]
+  verifikasi    Verifikasi[]
+  logStatus     LogStatus[]
+  @@map("petugas")
+}
+
+model Buku {
+  idBuku          Int          @id @default(autoincrement()) @map("id_buku")
+  judul           String       @db.VarChar(200)
+  penulis         String?      @db.VarChar(150)
+  kodeKlasifikasi String?      @db.VarChar(30) @map("kode_klasifikasi")
+  eksemplar       Eksemplar[]
+  @@map("buku")
+}
+
+model Eksemplar {
+  idEksemplar  Int          @id @default(autoincrement()) @map("id_eksemplar")
+  idBuku       Int          @map("id_buku")
+  kodeEksemplar String      @unique @db.VarChar(30) @map("kode_eksemplar")
+  status       String       @default("tersedia") @db.VarChar(20)
+  buku         Buku         @relation(fields: [idBuku], references: [idBuku])
+  peminjaman   Peminjaman[]
+  logStatus    LogStatus[]
+  @@map("eksemplar")
+}
+
+model Peminjaman {
+  idPeminjaman  Int             @id @default(autoincrement()) @map("id_peminjaman")
+  idEksemplar   Int             @map("id_eksemplar")
+  idAnggota     Int             @map("id_anggota")
+  tglPinjam     DateTime        @db.Date @map("tgl_pinjam")
+  tglJatuhTempo DateTime        @db.Date @map("tgl_jatuh_tempo")
+  status        String          @default("dipinjam") @db.VarChar(20)
+  eksemplar     Eksemplar       @relation(fields: [idEksemplar], references: [idEksemplar])
+  anggota       Anggota         @relation(fields: [idAnggota], references: [idAnggota])
+  pengembalian  Pengembalian?
+  laporan       LaporanStatus[]
+  verifikasi    Verifikasi[]
+  @@index([idEksemplar, status])
+  @@map("peminjaman")
+}
+
+model Pengembalian {
+  idPengembalian Int      @id @default(autoincrement()) @map("id_pengembalian")
+  idPeminjaman   Int      @unique @map("id_peminjaman")
+  idPetugas      Int      @map("id_petugas")
+  idKlien        String   @unique @db.Char(36) @map("id_klien")
+  waktuTerima    DateTime @default(now()) @map("waktu_terima")
+  waktuCatat     DateTime @default(now()) @map("waktu_catat")
+  sumber         String   @default("langsung") @db.VarChar(15)
+  statusKirim    String   @default("terkirim") @db.VarChar(20) @map("status_kirim")
+  peminjaman     Peminjaman @relation(fields: [idPeminjaman], references: [idPeminjaman])
+  petugas        Petugas    @relation(fields: [idPetugas], references: [idPetugas])
+  @@map("pengembalian")
+}
+
+model LaporanStatus {
+  idLaporan     Int      @id @default(autoincrement()) @map("id_laporan")
+  idPeminjaman  Int      @map("id_peminjaman")
+  idAnggota     Int      @map("id_anggota")
+  keterangan    String
+  status        String   @default("baru") @db.VarChar(20)
+  waktuLapor    DateTime @default(now()) @map("waktu_lapor")
+  peminjaman    Peminjaman @relation(fields: [idPeminjaman], references: [idPeminjaman])
+  anggota       Anggota    @relation(fields: [idAnggota], references: [idAnggota])
+  verifikasi    Verifikasi[]
+  @@map("laporan_status")
+}
+
+model Verifikasi {
+  idVerifikasi Int      @id @default(autoincrement()) @map("id_verifikasi")
+  idPeminjaman Int      @map("id_peminjaman")
+  idPetugas    Int      @map("id_petugas")
+  idLaporan    Int?     @map("id_laporan")
+  hasil        String   @db.VarChar(30)
+  catatan      String?
+  waktu        DateTime @default(now())
+  peminjaman   Peminjaman @relation(fields: [idPeminjaman], references: [idPeminjaman])
+  petugas      Petugas    @relation(fields: [idPetugas], references: [idPetugas])
+  laporan      LaporanStatus? @relation(fields: [idLaporan], references: [idLaporan])
+  @@map("verifikasi")
+}
+
+model LogStatus {
+  idLog        Int      @id @default(autoincrement()) @map("id_log")
+  idEksemplar  Int      @map("id_eksemplar")
+  idPetugas    Int?     @map("id_petugas")
+  statusLama   String   @db.VarChar(20) @map("status_lama")
+  statusBaru   String   @db.VarChar(20) @map("status_baru")
+  waktu        DateTime @default(now())
+  eksemplar    Eksemplar @relation(fields: [idEksemplar], references: [idEksemplar])
+  petugas      Petugas?  @relation(fields: [idPetugas], references: [idPetugas])
+  @@map("log_status")
+}
